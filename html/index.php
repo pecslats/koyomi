@@ -1,27 +1,45 @@
 <?php
 date_default_timezone_set('Asia/Tokyo');
 
-$selectedMonth = isset($_GET['selectedMonth']) ? $_GET['selectedMonth'] : date('Y-n');
+$yearMonth = '';
 
-$baseDay = "{$selectedMonth}-1";
-$baseTimestamp = strtotime($baseDay);
-
-if ($baseTimestamp === false) {
-    $selectedMonth = date('Y-n');
-    $baseDay = "{$selectedMonth}-1";
-    $baseTimestamp = strtotime($baseDay);
+if (isset($_GET['year-month'])) {
+    $pattern = '/^\d{1,4}\-\d{1,2}$/';
+    if (!preg_match($pattern, $_GET['year-month'])) {
+        header('Location:/');
+    }
+    $yearMonth = $_GET['year-month'];
+} else {
+    $yearMonth = date('Y-n');
 }
 
-$prev = date('Y-n', strtotime("{$baseDay} -1 month"));
-$next = date('Y-n', strtotime("{$baseDay} +1 month"));
+$normalizedYearMonth = $yearMonth;
+$exploded = explode('-', $yearMonth);
 
-$numberOfDaysInMonth = (int)date('t', $baseTimestamp);
-$dayOfWeekOfFirstDay = (int)date('w', $baseTimestamp);
+if (strlen($exploded[0]) === 1) {
+    $normalizedYearMonth = "000{$yearMonth}";
+} elseif (strlen($exploded[0]) === 2) {
+    $normalizedYearMonth = "00{$yearMonth}";
+} elseif (strlen($exploded[0]) === 3) {
+    $normalizedYearMonth = "0{$yearMonth}";
+}
 
-$week = $weeks = [];
+try {
+    $date = new DateTime($normalizedYearMonth);
+} catch (DateMalformedStringException $e) {
+    header('Location:/');
+}
+
+$numberOfDaysInMonth = (int)$date->format('t');
+$dayOfWeekOfFirstDay = (int)$date->format('w');
+
+$prev = ltrim($date->modify('-1 month')->format('Y-n'), '0');
+$next = ltrim($date->modify('+2 month')->format('Y-n'), '0');
+
+$weeks = [];
 $today = date('Y-n-j');
 
-for ($i = 1, $j = $dayOfWeekOfFirstDay; $i <= $numberOfDaysInMonth; $i++, $j++) {
+for ($i = 1, $j = $dayOfWeekOfFirstDay, $week = []; $i <= $numberOfDaysInMonth; $i++, $j++) {
     if ($j === 7) $j = 0;
 
     array_push($week, (string)$i);
@@ -37,8 +55,8 @@ for ($i = 1, $j = $dayOfWeekOfFirstDay; $i <= $numberOfDaysInMonth; $i++, $j++) 
     }
 }
 
-function insertTd($numberOfDays) {
-    for ($i = 0; $i < 7 - $numberOfDays; $i++) {
+function insertEmptyTds(int $numberOfDays) {
+    for ($i = 0; $i < $numberOfDays; $i++) {
         echo '<td></td>';
     }
 }
@@ -54,7 +72,7 @@ function insertTd($numberOfDays) {
     <body>
         <div>
             <h3>
-                <a href="?selectedMonth=<?= $prev ?>">&lt;</a><?= $selectedMonth ?><a href="?selectedMonth=<?= $next ?>">&gt;</a>
+                <a href="?year-month=<?= $prev ?>">&lt;</a><?= $yearMonth ?><a href="?year-month=<?= $next ?>">&gt;</a>
             </h3>
             <table border="1">
                 <tr>
@@ -68,15 +86,15 @@ function insertTd($numberOfDays) {
                 </tr>
                 <?php foreach ($weeks as $week): ?>
                     <tr>
-                        <?php if ($week === reset($weeks)) insertTd(count($week)); ?>
+                        <?php if ($week === reset($weeks)) insertEmptyTds(7 - count($week)); ?>
                         <?php foreach ($week as $day): ?>
-                            <?php if ("{$selectedMonth}-{$day}" === $today): ?>
+                            <?php if ("{$yearMonth}-{$day}" === $today): ?>
                                 <td class="today"><?= $day ?></td>
                             <?php else: ?>
                                 <td><?= $day ?></td>
                             <?php endif; ?>
                         <?php endforeach; ?>
-                        <?php if ($week === end($weeks)) insertTd(count($week)); ?>
+                        <?php if ($week === end($weeks)) insertEmptyTds(7 - count($week)); ?>
                     </tr>
                 <?php endforeach; ?>
             </table>
